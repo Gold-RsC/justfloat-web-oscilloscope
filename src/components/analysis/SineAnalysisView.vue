@@ -6,9 +6,9 @@ import {
   formatAxisFrequency,
   formatAxisNumber,
   formatAxisTime,
-  formatDurationSeconds,
+  formatFixed,
   formatFrequency,
-  formatSmartNumber
+  formatPreciseTime
 } from '@/utils/helpers'
 import AnalysisChart from '../AnalysisChart.vue'
 import type { AnalysisChartSeries } from './chartTypes'
@@ -28,7 +28,7 @@ const palette = computed(() => getAnalysisPalette(props.isDark))
 
 const phaseDegrees = computed(() => {
   if (!result.value) return ''
-  return formatSmartNumber((result.value.phase * 180) / Math.PI, 4)
+  return formatFixed((result.value.phase * 180) / Math.PI, 6)
 })
 
 const unitSuffix = computed(() => (props.unit ? ` ${props.unit}` : ''))
@@ -98,7 +98,7 @@ const timeCaption = computed(() => {
   if (!result.value) return ''
   const time = result.value.timeSeries.time
   const displayDuration = time.length > 0 ? time[time.length - 1] : 0
-  return `图中显示最近 ${formatDurationSeconds(displayDuration)} 的原始信号，橙线为最小二乘正弦拟合；R² = ${result.value.fitR2.toFixed(6)}`
+  return `图中显示最近 ${formatPreciseTime(displayDuration)} 的原始信号，橙线为最小二乘正弦拟合；R² = ${result.value.fitR2.toFixed(6)}`
 })
 
 const spectrumCaption = computed(() => {
@@ -116,27 +116,27 @@ const spectrumCaption = computed(() => {
     <AnalysisSection title="基波与直流" description="对所选通道的交流分量进行参数提取" :is-dark="isDark">
       <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
         <StatTile label="基频" :value="formatFrequency(result.frequency)" :is-dark="isDark" hint="频谱峰值 + 最小二乘精修" />
-        <StatTile label="周期" :value="formatDurationSeconds(result.period)" :is-dark="isDark" />
-        <StatTile label="直流分量" :value="formatSmartNumber(result.dc)" :unit="unit" :is-dark="isDark" hint="窗口均值" />
-        <StatTile label="交流幅值" :value="formatSmartNumber(result.amplitude)" :unit="unit" :is-dark="isDark" hint="基波峰值" />
-        <StatTile label="交流 RMS" :value="formatSmartNumber(result.acRms)" :unit="unit" :is-dark="isDark" hint="实测交流有效值" />
-        <StatTile label="总 RMS" :value="formatSmartNumber(result.totalRms)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="周期" :value="formatPreciseTime(result.period)" :is-dark="isDark" />
+        <StatTile label="直流分量" :value="formatFixed(result.dc, 6)" :unit="unit" :is-dark="isDark" hint="窗口均值" />
+        <StatTile label="交流幅值" :value="formatFixed(result.amplitude, 6)" :unit="unit" :is-dark="isDark" hint="基波峰值" />
+        <StatTile label="交流 RMS" :value="formatFixed(result.acRms, 6)" :unit="unit" :is-dark="isDark" hint="实测交流有效值" />
+        <StatTile label="总 RMS" :value="formatFixed(result.totalRms, 6)" :unit="unit" :is-dark="isDark" />
       </div>
     </AnalysisSection>
 
     <AnalysisSection title="拟合与失真" description="正弦模型拟合指标" :is-dark="isDark">
       <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
         <StatTile label="拟合 R²" :value="result.fitR2.toFixed(6)" :is-dark="isDark" />
-        <StatTile label="残差 RMS" :value="formatSmartNumber(result.residualRms)" :unit="unit" :is-dark="isDark" hint="噪声 + 谐波畸变" />
-        <StatTile label="THD" :value="formatSmartNumber(result.thdPct, 4)" unit="%" :is-dark="isDark" hint="2–10 次谐波失真" />
+        <StatTile label="残差 RMS" :value="formatFixed(result.residualRms, 6)" :unit="unit" :is-dark="isDark" hint="噪声 + 谐波畸变" />
+        <StatTile label="THD" :value="formatFixed(result.thdPct, 6)" unit="%" :is-dark="isDark" hint="2–10 次谐波失真" />
         <StatTile
           label="SINAD"
-          :value="isFinite(result.sinadDb) && result.sinadDb < 150 ? formatSmartNumber(result.sinadDb, 4) : '—'"
+          :value="isFinite(result.sinadDb) && result.sinadDb < 150 ? formatFixed(result.sinadDb, 6) : '—'"
           unit="dB"
           :is-dark="isDark"
           hint="信号与噪声 / 失真比"
         />
-        <StatTile label="峰值因数" :value="formatSmartNumber(result.crestFactor, 4)" :is-dark="isDark" hint="峰值 / 交流 RMS" />
+        <StatTile label="峰值因数" :value="formatFixed(result.crestFactor, 6)" :is-dark="isDark" hint="峰值 / 交流 RMS" />
         <StatTile label="相位" :value="phaseDegrees" unit="°" :is-dark="isDark" hint="相对分析窗口起点" />
       </div>
     </AnalysisSection>
@@ -152,6 +152,8 @@ const spectrumCaption = computed(() => {
           :y-label="`幅值${unitSuffix}`"
           :x-formatter="formatAxisTime"
           :y-formatter="formatAxisNumber"
+          :tooltip-x-formatter="formatPreciseTime"
+          :tooltip-y-formatter="formatFixed"
           :value-unit="unit"
         />
       </div>
@@ -168,6 +170,8 @@ const spectrumCaption = computed(() => {
           :y-label="`幅值${unitSuffix}`"
           :x-formatter="formatAxisFrequency"
           :y-formatter="formatAxisNumber"
+          :tooltip-x-formatter="formatFrequency"
+          :tooltip-y-formatter="formatFixed"
           :value-unit="unit"
         />
       </div>
@@ -196,10 +200,10 @@ const spectrumCaption = computed(() => {
                   {{ formatFrequency(harmonic.frequency) }}
                 </td>
                 <td class="px-3 py-1.5 text-right font-mono tabular-nums" :class="isDark ? 'text-gray-300' : 'text-gray-800'">
-                  {{ formatSmartNumber(harmonic.amplitude) }}{{ unitSuffix }}
+                  {{ formatFixed(harmonic.amplitude, 6) }}{{ unitSuffix }}
                 </td>
                 <td class="px-3 py-1.5 text-right font-mono tabular-nums" :class="isDark ? 'text-gray-300' : 'text-gray-800'">
-                  {{ formatSmartNumber(harmonic.relativePct, 3) }}%
+                  {{ formatFixed(harmonic.relativePct, 6) }}%
                 </td>
               </tr>
             </tbody>
@@ -230,10 +234,10 @@ const spectrumCaption = computed(() => {
                   {{ formatFrequency(peak.frequency) }}
                 </td>
                 <td class="px-3 py-1.5 text-right font-mono tabular-nums" :class="isDark ? 'text-gray-300' : 'text-gray-800'">
-                  {{ formatSmartNumber(peak.amplitude) }}{{ unitSuffix }}
+                  {{ formatFixed(peak.amplitude, 6) }}{{ unitSuffix }}
                 </td>
                 <td class="px-3 py-1.5 text-right font-mono tabular-nums" :class="isDark ? 'text-gray-300' : 'text-gray-800'">
-                  {{ formatSmartNumber(peak.relativeDb, 3) }} dB
+                  {{ formatFixed(peak.relativeDb, 6) }} dB
                 </td>
               </tr>
             </tbody>

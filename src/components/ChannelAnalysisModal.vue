@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { ChannelConfig } from '@/types'
 import type { WaveformType, SineAnalysis, SquareAnalysis, StableAnalysis, AnalysisError } from '@/utils/signalAnalysis'
 import { analyzeSine, analyzeSquare, analyzeStable, MAX_ANALYSIS_POINTS } from '@/utils/signalAnalysis'
-import { formatDurationSeconds, formatFrequency } from '@/utils/helpers'
+import { formatFrequency, formatPreciseTime } from '@/utils/helpers'
 import SineAnalysisView from './analysis/SineAnalysisView.vue'
 import SquareAnalysisView from './analysis/SquareAnalysisView.vue'
 import StableAnalysisView from './analysis/StableAnalysisView.vue'
@@ -107,7 +107,7 @@ onUnmounted(() => {
             {{ data.length.toLocaleString() }} 个数据点
             <span v-if="dataDuration > 0">
               <span class="mx-1.5">·</span>
-              总时长 {{ formatDurationSeconds(dataDuration) }}
+              总时长 {{ formatPreciseTime(dataDuration) }}
             </span>
             <span class="mx-1.5">·</span>
             分析基于当前缓冲区快照

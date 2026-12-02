@@ -60,21 +60,12 @@ export function formatTime(ms: number): string {
 export function formatFrequency(hz: number): string {
   if (!isFinite(hz)) return '—'
   if (hz >= 1000000) {
-    return (hz / 1000000).toFixed(2) + ' MHz'
+    return (hz / 1000000).toFixed(6) + ' MHz'
   }
   if (hz >= 1000) {
-    return (hz / 1000).toFixed(2) + ' kHz'
+    return (hz / 1000).toFixed(6) + ' kHz'
   }
-  if (hz >= 100) {
-    return hz.toFixed(2) + ' Hz'
-  }
-  if (hz >= 1) {
-    return hz.toFixed(3) + ' Hz'
-  }
-  if (hz > 0) {
-    return formatSmartNumber(hz, 4) + ' Hz'
-  }
-  return '0 Hz'
+  return hz.toFixed(6) + ' Hz'
 }
 
 /**
@@ -96,6 +87,34 @@ export function formatSmartNumber(value: number, significantDigits: number = 5):
     text = text.replace(/0+$/, '').replace(/\.$/, '')
   }
   return text
+}
+
+/**
+ * 固定小数位格式化（始终保留 decimals 位小数）
+ */
+export function formatFixed(value: number, decimals: number = 6): string {
+  if (!isFinite(value)) return '—'
+  const threshold = 0.5 / 10 ** decimals
+  const normalized = Math.abs(value) < threshold ? 0 : value
+  return normalized.toFixed(decimals)
+}
+
+/**
+ * 精确时长格式化（秒，保留 6 位小数）
+ */
+export function formatPreciseTime(seconds: number, decimals: number = 6): string {
+  if (!isFinite(seconds)) return '—'
+  if (seconds === 0) return `${formatFixed(0, decimals)} s`
+
+  const abs = Math.abs(seconds)
+  const sign = seconds < 0 ? '-' : ''
+  if (abs < 1e-3) return `${sign}${formatFixed(abs * 1e6, decimals)} μs`
+  if (abs < 1) return `${sign}${formatFixed(abs * 1e3, decimals)} ms`
+  if (abs < 60) return `${sign}${formatFixed(abs, decimals)} s`
+
+  const minutes = Math.floor(abs / 60)
+  const remainder = abs - minutes * 60
+  return `${sign}${minutes}:${formatFixed(remainder, decimals).padStart(decimals + 3, '0')} min`
 }
 
 /**
@@ -162,7 +181,7 @@ export function formatDurationSeconds(seconds: number): string {
 /**
  * 百分比格式化（输入 0-1 的比例）
  */
-export function formatPercentRatio(ratio: number, digits: number = 2): string {
+export function formatPercentRatio(ratio: number, digits: number = 6): string {
   if (!isFinite(ratio)) return '—'
   return `${(ratio * 100).toFixed(digits)}%`
 }

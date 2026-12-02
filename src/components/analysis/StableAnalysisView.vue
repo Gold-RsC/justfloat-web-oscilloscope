@@ -5,8 +5,8 @@ import { getAnalysisPalette } from '@/utils/analysisTheme'
 import {
   formatAxisNumber,
   formatAxisTime,
-  formatDurationSeconds,
-  formatSmartNumber
+  formatFixed,
+  formatPreciseTime
 } from '@/utils/helpers'
 import AnalysisChart from '../AnalysisChart.vue'
 import type { AnalysisChartSeries } from './chartTypes'
@@ -25,9 +25,11 @@ const errorText = computed(() => (props.analysis.ok ? '' : props.analysis.error)
 const palette = computed(() => getAnalysisPalette(props.isDark))
 const unitSuffix = computed(() => (props.unit ? ` ${props.unit}` : ''))
 
+const formatCount = (value: number): string => formatFixed(value, 0)
+
 const stabilityDisplay = computed(() => {
   if (!result.value || result.value.stabilityPct == null) return '—'
-  return formatSmartNumber(result.value.stabilityPct, 4)
+  return formatFixed(result.value.stabilityPct, 6)
 })
 
 const timeSeries = computed<AnalysisChartSeries[]>(() => {
@@ -86,14 +88,14 @@ const timeCaption = computed(() => {
   const sampled = points < result.value.windowPoints
   const time = result.value.timeSeries.time
   const displayDuration = time.length > 0 ? time[time.length - 1] : 0
-  return `分析窗口内 ${formatDurationSeconds(displayDuration)} 的采样值${sampled ? '（显示时已均匀降采样）' : ''}，橙线为窗口均值 ${formatSmartNumber(result.value.mean)}${unitSuffix.value}`
+  return `分析窗口内 ${formatPreciseTime(displayDuration)} 的采样值${sampled ? '（显示时已均匀降采样）' : ''}，橙线为窗口均值 ${formatFixed(result.value.mean, 6)}${unitSuffix.value}`
 })
 
 const distributionCaption = computed(() => {
   if (!result.value || !(result.value.std > 0)) {
     return '数据波动为 0，无法进行分布拟合'
   }
-  return `直方图（${result.value.distribution.counts.length} 个区间）与同均值 / 标准差的正态分布曲线；均值 ${formatSmartNumber(result.value.mean)}${unitSuffix.value}，σ = ${formatSmartNumber(result.value.std)}${unitSuffix.value}`
+  return `直方图（${result.value.distribution.counts.length} 个区间）与同均值 / 标准差的正态分布曲线；均值 ${formatFixed(result.value.mean, 6)}${unitSuffix.value}，σ = ${formatFixed(result.value.std, 6)}${unitSuffix.value}`
 })
 </script>
 
@@ -105,23 +107,23 @@ const distributionCaption = computed(() => {
   <div v-else-if="result">
     <AnalysisSection title="稳定值" description="对分析窗口内的通道数据做统计估计" :is-dark="isDark">
       <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
-        <StatTile label="均值" :value="formatSmartNumber(result.mean)" :unit="unit" :is-dark="isDark" />
-        <StatTile label="中位数" :value="formatSmartNumber(result.median)" :unit="unit" :is-dark="isDark" />
-        <StatTile label="均值 95% CI" :value="`± ${formatSmartNumber(result.ci95)}`" :unit="unit" :is-dark="isDark" hint="1.96 · σ / √N" />
+        <StatTile label="均值" :value="formatFixed(result.mean, 6)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="中位数" :value="formatFixed(result.median, 6)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="均值 95% CI" :value="`± ${formatFixed(result.ci95, 6)}`" :unit="unit" :is-dark="isDark" hint="1.96 · σ / √N" />
         <StatTile label="相对稳定性" :value="stabilityDisplay" unit="%" :is-dark="isDark" hint="σ / |均值|" />
-        <StatTile label="总 RMS" :value="formatSmartNumber(result.rms)" :unit="unit" :is-dark="isDark" />
-        <StatTile label="分析窗口" :value="`${result.windowPoints.toLocaleString()} 点`" :is-dark="isDark" :hint="formatDurationSeconds(result.duration)" />
+        <StatTile label="总 RMS" :value="formatFixed(result.rms, 6)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="分析窗口" :value="`${result.windowPoints.toLocaleString()} 点`" :is-dark="isDark" :hint="formatPreciseTime(result.duration)" />
       </div>
     </AnalysisSection>
 
     <AnalysisSection title="波动与噪声" description="数值围绕均值的离散程度" :is-dark="isDark">
       <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
-        <StatTile label="标准差（AC RMS）" :value="formatSmartNumber(result.std)" :unit="unit" :is-dark="isDark" />
-        <StatTile label="峰峰值噪声" :value="formatSmartNumber(result.p2p)" :unit="unit" :is-dark="isDark" hint="最大值 − 最小值" />
-        <StatTile label="最小值" :value="formatSmartNumber(result.min)" :unit="unit" :is-dark="isDark" />
-        <StatTile label="最大值" :value="formatSmartNumber(result.max)" :unit="unit" :is-dark="isDark" />
-        <StatTile label="P5 分位数" :value="formatSmartNumber(result.p05)" :unit="unit" :is-dark="isDark" />
-        <StatTile label="P95 分位数" :value="formatSmartNumber(result.p95)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="标准差（AC RMS）" :value="formatFixed(result.std, 6)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="峰峰值噪声" :value="formatFixed(result.p2p, 6)" :unit="unit" :is-dark="isDark" hint="最大值 − 最小值" />
+        <StatTile label="最小值" :value="formatFixed(result.min, 6)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="最大值" :value="formatFixed(result.max, 6)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="P5 分位数" :value="formatFixed(result.p05, 6)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="P95 分位数" :value="formatFixed(result.p95, 6)" :unit="unit" :is-dark="isDark" />
       </div>
     </AnalysisSection>
 
@@ -129,11 +131,11 @@ const distributionCaption = computed(() => {
       <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
         <StatTile
           label="漂移速率"
-          :value="formatSmartNumber(result.driftPerSecond)"
+          :value="formatFixed(result.driftPerSecond, 6)"
           :unit="unit ? `${unit}/s` : '/s'"
           :is-dark="isDark"
         />
-        <StatTile label="窗口内累计漂移" :value="formatSmartNumber(result.totalDrift)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="窗口内累计漂移" :value="formatFixed(result.totalDrift, 6)" :unit="unit" :is-dark="isDark" />
         <StatTile label="线性拟合 R²" :value="result.driftR2.toFixed(6)" :is-dark="isDark" />
       </div>
     </AnalysisSection>
@@ -149,6 +151,8 @@ const distributionCaption = computed(() => {
           :y-label="`数值${unitSuffix}`"
           :x-formatter="formatAxisTime"
           :y-formatter="formatAxisNumber"
+          :tooltip-x-formatter="formatPreciseTime"
+          :tooltip-y-formatter="formatFixed"
           :value-unit="unit"
         />
       </div>
@@ -165,6 +169,8 @@ const distributionCaption = computed(() => {
           y-label="样本数"
           :x-formatter="formatAxisNumber"
           :y-formatter="formatAxisNumber"
+          :tooltip-x-formatter="formatFixed"
+          :tooltip-y-formatter="formatCount"
           :x-range="histogramXRange"
         />
       </div>

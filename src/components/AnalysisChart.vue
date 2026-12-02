@@ -15,6 +15,9 @@ const props = defineProps<{
   yLabel?: string
   xFormatter?: (value: number) => string
   yFormatter?: (value: number) => string
+  /** 提示框单独使用的格式化（不传时沿用坐标轴格式） */
+  tooltipXFormatter?: (value: number) => string
+  tooltipYFormatter?: (value: number) => string
   showLegend?: boolean
   /** 固定 X 轴范围（用于柱状图两侧留白） */
   xRange?: [number, number]
@@ -44,6 +47,17 @@ const formatY = (value: number): string => {
   return formatSmartNumber(value, 4)
 }
 
+const formatTooltipX = (value: number): string => {
+  if (props.tooltipXFormatter) return props.tooltipXFormatter(value)
+  return formatX(value)
+}
+
+const formatTooltipY = (value: number): string => {
+  if (!isFinite(value)) return '—'
+  if (props.tooltipYFormatter) return props.tooltipYFormatter(value)
+  return formatY(value)
+}
+
 const hideTooltip = () => {
   tooltipVisible.value = false
 }
@@ -63,7 +77,7 @@ const updateTooltip = (u: uPlot) => {
     return
   }
 
-  tooltipTitle.value = props.xLabel ? `${props.xLabel} ${formatX(xValue)}` : formatX(xValue)
+  tooltipTitle.value = props.xLabel ? `${props.xLabel} ${formatTooltipX(xValue)}` : formatTooltipX(xValue)
   tooltipRows.value = props.series
     .filter(series => series.tooltip !== false)
     .map(series => {
@@ -71,7 +85,7 @@ const updateTooltip = (u: uPlot) => {
       const unit = props.valueUnit ? ` ${props.valueUnit}` : ''
       return {
         label: series.label,
-        value: raw == null || !isFinite(raw) ? '—' : `${formatY(raw)}${unit}`,
+        value: raw == null || !isFinite(raw) ? '—' : `${formatTooltipY(raw)}${unit}`,
         color: series.stroke
       }
     })
@@ -80,7 +94,7 @@ const updateTooltip = (u: uPlot) => {
   const overTop = overElement?.offsetTop ?? 0
   const width = container.value?.clientWidth ?? 0
   const height = container.value?.clientHeight ?? 0
-  const tooltipWidth = 190
+  const tooltipWidth = 230
   const tooltipHeight = 32 + tooltipRows.value.length * 18
 
   let x = overLeft + left + 14

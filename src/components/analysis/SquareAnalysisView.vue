@@ -5,10 +5,10 @@ import { getAnalysisPalette } from '@/utils/analysisTheme'
 import {
   formatAxisNumber,
   formatAxisTime,
-  formatDurationSeconds,
+  formatFixed,
   formatFrequency,
   formatPercentRatio,
-  formatSmartNumber
+  formatPreciseTime
 } from '@/utils/helpers'
 import AnalysisChart from '../AnalysisChart.vue'
 import type { AnalysisChartSeries } from './chartTypes'
@@ -81,6 +81,8 @@ const dutyBarStyle = computed(() => {
   }
 })
 
+const formatCount = (value: number): string => formatFixed(value, 0)
+
 const frequencyHint = computed(() => {
   if (!result.value) return ''
   return result.value.frequencySource === 'edges' ? '上升沿间隔中位数' : '频谱峰值估计'
@@ -91,14 +93,14 @@ const timeCaption = computed(() => {
   const time = result.value.timeSeries.time
   const displayDuration = time.length > 0 ? time[time.length - 1] : 0
   if (!isFinite(result.value.reconstructionR2)) {
-    return `图中显示最近 ${formatDurationSeconds(displayDuration)} 的原始信号；未检测到稳定上升沿，无法重建理想方波`
+    return `图中显示最近 ${formatPreciseTime(displayDuration)} 的原始信号；未检测到稳定上升沿，无法重建理想方波`
   }
-  return `图中显示最近 ${formatDurationSeconds(displayDuration)} 的原始信号，橙线为按中位周期与平均占空比重建的理想方波；R² = ${result.value.reconstructionR2.toFixed(6)}`
+  return `图中显示最近 ${formatPreciseTime(displayDuration)} 的原始信号，橙线为按中位周期与平均占空比重建的理想方波；R² = ${result.value.reconstructionR2.toFixed(6)}`
 })
 
 const histogramCaption = computed(() => {
   if (!result.value) return ''
-  return `高 / 低电平由 2-means 聚类估计（${formatSmartNumber(result.value.lowLevel)} / ${formatSmartNumber(result.value.highLevel)}${unitSuffix.value}），判决阈值为 ${formatSmartNumber(result.value.midpoint)}${unitSuffix.value}`
+  return `高 / 低电平由 2-means 聚类估计（${formatFixed(result.value.lowLevel, 6)} / ${formatFixed(result.value.highLevel, 6)}${unitSuffix.value}），判决阈值为 ${formatFixed(result.value.midpoint, 6)}${unitSuffix.value}`
 })
 </script>
 
@@ -110,20 +112,20 @@ const histogramCaption = computed(() => {
   <div v-else-if="result">
     <AnalysisSection title="电平与幅度" description="通过双电平聚类分离高 / 低电平" :is-dark="isDark">
       <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
-        <StatTile label="高电平" :value="formatSmartNumber(result.highLevel)" :unit="unit" :is-dark="isDark" />
-        <StatTile label="低电平" :value="formatSmartNumber(result.lowLevel)" :unit="unit" :is-dark="isDark" />
-        <StatTile label="幅度（峰峰值）" :value="formatSmartNumber(result.amplitude)" :unit="unit" :is-dark="isDark" />
-        <StatTile label="中点" :value="formatSmartNumber(result.midpoint)" :unit="unit" :is-dark="isDark" />
-        <StatTile label="直流均值" :value="formatSmartNumber(result.mean)" :unit="unit" :is-dark="isDark" />
-        <StatTile label="交流 RMS" :value="formatSmartNumber(result.acRms)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="高电平" :value="formatFixed(result.highLevel, 6)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="低电平" :value="formatFixed(result.lowLevel, 6)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="幅度（峰峰值）" :value="formatFixed(result.amplitude, 6)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="中点" :value="formatFixed(result.midpoint, 6)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="直流均值" :value="formatFixed(result.mean, 6)" :unit="unit" :is-dark="isDark" />
+        <StatTile label="交流 RMS" :value="formatFixed(result.acRms, 6)" :unit="unit" :is-dark="isDark" />
       </div>
     </AnalysisSection>
 
     <AnalysisSection title="频率与边沿" description="由迟滞比较器检测跳变沿" :is-dark="isDark">
       <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
         <StatTile label="频率" :value="formatFrequency(result.frequency)" :is-dark="isDark" :hint="frequencyHint" />
-        <StatTile label="周期" :value="formatDurationSeconds(result.period)" :is-dark="isDark" />
-        <StatTile label="周期抖动" :value="formatSmartNumber(result.periodJitterPct, 4)" unit="%" :is-dark="isDark" hint="周期标准差 / 均值" />
+        <StatTile label="周期" :value="formatPreciseTime(result.period)" :is-dark="isDark" />
+        <StatTile label="周期抖动" :value="formatFixed(result.periodJitterPct, 6)" unit="%" :is-dark="isDark" hint="周期标准差 / 均值" />
         <StatTile label="上升沿" :value="String(result.riseCount)" :is-dark="isDark" />
         <StatTile label="下降沿" :value="String(result.fallCount)" :is-dark="isDark" />
         <StatTile
@@ -140,7 +142,7 @@ const histogramCaption = computed(() => {
           <StatTile label="正占空比" :value="formatPercentRatio(result.positiveDuty)" :is-dark="isDark" hint="高电平时间 / 周期" />
           <StatTile label="负占空比" :value="formatPercentRatio(result.negativeDuty)" :is-dark="isDark" hint="低电平时间 / 周期" />
         </div>
-        <StatTile label="占空比周期间波动" :value="formatSmartNumber(result.dutyStdPct, 4)" unit="pp" :is-dark="isDark" hint="标准差（百分点）" />
+        <StatTile label="占空比周期间波动" :value="formatFixed(result.dutyStdPct, 6)" unit="pp" :is-dark="isDark" hint="标准差（百分点）" />
       </div>
 
       <div class="mt-3">
@@ -172,6 +174,8 @@ const histogramCaption = computed(() => {
           :y-label="`幅值${unitSuffix}`"
           :x-formatter="formatAxisTime"
           :y-formatter="formatAxisNumber"
+          :tooltip-x-formatter="formatPreciseTime"
+          :tooltip-y-formatter="formatFixed"
           :value-unit="unit"
         />
       </div>
@@ -188,6 +192,8 @@ const histogramCaption = computed(() => {
           y-label="样本数"
           :x-formatter="formatAxisNumber"
           :y-formatter="formatAxisNumber"
+          :tooltip-x-formatter="formatFixed"
+          :tooltip-y-formatter="formatCount"
           :x-range="histogramXRange"
         />
       </div>

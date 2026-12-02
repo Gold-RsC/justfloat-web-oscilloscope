@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import type { ChannelConfig, SelectionStats } from '@/types'
 import { CHANNEL_COLORS } from '@/types'
-import { formatFrequency, formatNumber, formatTime } from '@/utils/helpers'
+import { formatFixed, formatFrequency, formatPreciseTime } from '@/utils/helpers'
 
 defineProps<{
   stats: SelectionStats
@@ -101,7 +101,7 @@ const stopDrag = () => {
       </div>
       <div>
         <span :class="isDark ? 'text-gray-500' : 'text-gray-600'">时长</span>
-        <div :class="['font-mono', isDark ? 'text-white' : 'text-gray-900']">{{ formatTime(stats.duration) }}</div>
+        <div :class="['font-mono', isDark ? 'text-white' : 'text-gray-900']">{{ formatPreciseTime(stats.duration / 1000) }}</div>
       </div>
       <div>
         <span :class="isDark ? 'text-gray-500' : 'text-gray-600'">采样率</span>
@@ -132,15 +132,15 @@ const stopDrag = () => {
         <div class="grid grid-cols-3 gap-2 text-xs">
           <div>
             <div :class="isDark ? 'text-gray-600' : 'text-gray-600'">最小</div>
-            <div class="text-green-500 font-mono">{{ formatNumber(ch.min) }}</div>
+            <div class="text-green-500 font-mono">{{ formatFixed(ch.min, 6) }}</div>
           </div>
           <div>
             <div :class="isDark ? 'text-gray-600' : 'text-gray-600'">最大</div>
-            <div class="text-red-500 font-mono">{{ formatNumber(ch.max) }}</div>
+            <div class="text-red-500 font-mono">{{ formatFixed(ch.max, 6) }}</div>
           </div>
           <div>
             <div :class="isDark ? 'text-gray-600' : 'text-gray-600'">平均</div>
-            <div class="text-blue-500 font-mono">{{ formatNumber(ch.avg) }}</div>
+            <div class="text-blue-500 font-mono">{{ formatFixed(ch.avg, 6) }}</div>
           </div>
         </div>
         <div
