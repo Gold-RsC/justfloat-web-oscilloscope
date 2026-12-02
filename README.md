@@ -172,3 +172,9 @@ src/
     ├── sampleRateTracker.ts # 抗突发数据的采样率估算
     └── analysisTheme.ts # 分析图表配色
 ```
+
+## Contributors / 贡献者
+
+完整的贡献者名单见 [CONTRIBUTORS.md](./CONTRIBUTORS.md)。
+
+欢迎通过 Issue 或 Pull Request 参与项目改进。

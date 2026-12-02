@@ -2,6 +2,13 @@
   "name": "justfloat-oscilloscope",
   "private": true,
   "version": "1.0.0",
+  "author": "createskyblue <createskyblue@outlook.com> (https://github.com/createskyblue)",
+  "contributors": [
+    {
+      "name": "Gold-RsC",
+      "url": "https://github.com/Gold-RsC"
+    }
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite",
