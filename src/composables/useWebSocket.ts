@@ -41,48 +41,67 @@ export function useWebSocket() {
     }
 
     return new Promise<boolean>((resolve) => {
+      let settled = false
+      const settle = (ok: boolean) => {
+        if (settled) return
+        settled = true
+        resolve(ok)
+      }
+
       try {
         status.value = 'connecting'
         errorMessage.value = ''
 
-        ws = new WebSocket(url)
-        ws.binaryType = 'arraybuffer'
+        const socket = new WebSocket(url)
+        ws = socket
+        socket.binaryType = 'arraybuffer'
 
-        ws.onopen = () => {
+        socket.onopen = () => {
+          if (ws !== socket) {
+            settle(false)
+            return
+          }
           status.value = 'connected'
-          resolve(true)
+          settle(true)
         }
 
-        ws.onmessage = (event) => {
-          if (onDataCallback) {
-            if (event.data instanceof ArrayBuffer) {
-              onDataCallback(new Uint8Array(event.data))
-            } else if (typeof event.data === 'string') {
-              // 文本数据转换为 Uint8Array
-              const encoder = new TextEncoder()
-              onDataCallback(encoder.encode(event.data))
+        socket.onmessage = (event) => {
+          if (ws !== socket || !onDataCallback) return
+          if (event.data instanceof ArrayBuffer) {
+            onDataCallback(new Uint8Array(event.data))
+          } else if (typeof event.data === 'string') {
+            // 文本数据转换为 Uint8Array
+            const encoder = new TextEncoder()
+            onDataCallback(encoder.encode(event.data))
+          }
+        }
+
+        socket.onerror = () => {
+          if (ws === socket) {
+            status.value = 'error'
+            errorMessage.value = 'WebSocket 连接错误'
+          }
+          settle(false)
+        }
+
+        socket.onclose = (event) => {
+          if (ws === socket) {
+            if (status.value === 'connected') {
+              status.value = 'disconnected'
+              errorMessage.value = event.wasClean ? '' : '连接意外断开'
+            } else if (status.value === 'connecting') {
+              status.value = 'disconnected'
+              errorMessage.value = '连接已关闭'
             }
+            ws = null
           }
-        }
-
-        ws.onerror = () => {
-          status.value = 'error'
-          errorMessage.value = 'WebSocket 连接错误'
-          resolve(false)
-        }
-
-        ws.onclose = (event) => {
-          if (status.value === 'connected') {
-            status.value = 'disconnected'
-            errorMessage.value = event.wasClean ? '' : '连接意外断开'
-          }
-          ws = null
+          settle(false)
         }
       } catch (error) {
         status.value = 'error'
         errorMessage.value = error instanceof Error ? error.message : '连接失败'
         ws = null
-        resolve(false)
+        settle(false)
       }
     })
   }

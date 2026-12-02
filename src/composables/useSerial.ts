@@ -241,6 +241,62 @@ export function useSerial() {
     errorMessage.value = ''
   }
 
+  // 自动重连（静默）：只连接已授权的上一次串口，不弹出选择框
+  const reconnect = async (baudRate: number = 115200): Promise<boolean> => {
+    if (!isSupported()) return false
+    if (status.value === 'connected') return true
+    if (!lastConnectedPortInfo.value) return false
+
+    // 清理旧读取循环 / 端口状态，保留 lastConnectedPortInfo
+    await disconnect()
+
+    try {
+      const authorizedPorts = await getAuthorizedPorts()
+      const lastInfo = lastConnectedPortInfo.value
+
+      let selectedPort = authorizedPorts.find(p => {
+        const info = p.getInfo()
+        return info.usbVendorId === lastInfo?.usbVendorId &&
+               info.usbProductId === lastInfo?.usbProductId
+      }) || null
+
+      if (!selectedPort && authorizedPorts.length > 0) {
+        selectedPort = authorizedPorts[authorizedPorts.length - 1]
+      }
+      if (!selectedPort) return false
+
+      if (selectedPort.readable || selectedPort.writable) {
+        try {
+          await selectedPort.close()
+        } catch {
+          // 忽略
+        }
+      }
+
+      await selectedPort.open({
+        baudRate,
+        dataBits: 8,
+        stopBits: 1,
+        parity: 'none',
+        flowControl: 'none',
+        bufferSize: 4096
+      })
+
+      port.value = selectedPort
+      lastConnectedPortInfo.value = selectedPort.getInfo()
+      status.value = 'connected'
+      errorMessage.value = ''
+      readLoopPromise = startReading()
+      return true
+    } catch {
+      // 自动重连失败时保持静默，由 App 的自动重连循环继续尝试
+      port.value = null
+      status.value = 'disconnected'
+      errorMessage.value = ''
+      return false
+    }
+  }
+
   // 注册数据回调
   const onData = (callback: (data: Uint8Array) => void) => {
     onDataCallback = callback
@@ -262,6 +318,7 @@ export function useSerial() {
     errorMessage,
     isSupported,
     connect,
+    reconnect,
     disconnect,
     onData,
     getPortInfo,

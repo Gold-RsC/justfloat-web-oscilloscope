@@ -697,6 +697,18 @@ export function useDataBuffer(initialSize: number = 10000) {
     return hasValidValue ? result : null
   }
 
+  // 重新开始采样率统计（保留当前速率用于显示，例如断连自动重连后）
+  const restartSampleRateMeasurement = () => {
+    autoSampleRate = sampleRateTracker.rate > 0 ? sampleRateTracker.rate : sampleRate.value
+    sampleRateTracker.reset()
+    if (pendingRateTimer) {
+      clearTimeout(pendingRateTimer)
+      pendingRateTimer = null
+    }
+    pendingRateChangeSince = 0
+    lastRateApplyTime = 0
+  }
+
   // 设置采样率
   const setSampleRate = (rate: number) => {
     autoSampleRate = rate
@@ -752,6 +764,7 @@ export function useDataBuffer(initialSize: number = 10000) {
     importChannels,
     setSampleRate,
     setSampleRateOverride,
+    restartSampleRateMeasurement,
     droppedCount
   }
 }

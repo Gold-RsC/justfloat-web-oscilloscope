@@ -12,6 +12,7 @@ export function useBluetooth() {
 
   let device: BluetoothDevice | null = null
   let characteristic: BluetoothRemoteGATTCharacteristic | null = null
+  let lastConfig: BluetoothConfig | null = null
   let onDataCallback: ((data: Uint8Array) => void) | null = null
 
   // 检查浏览器是否支持 Web Bluetooth API
@@ -72,6 +73,7 @@ export function useBluetooth() {
       // 监听数据
       characteristic.addEventListener('characteristicvaluechanged', handleCharacteristicValueChanged)
 
+      lastConfig = { serviceUUID, characteristicUUID }
       status.value = 'connected'
       return true
     } catch (error) {
@@ -89,8 +91,7 @@ export function useBluetooth() {
       } else {
         errorMessage.value = '连接失败'
       }
-      device = null
-      characteristic = null
+      cleanup()
       return false
     }
   }
@@ -103,17 +104,18 @@ export function useBluetooth() {
     }
   }
 
-  // 处理断开连接
+  // 处理断开连接（意外断连时保留 device / lastConfig，供自动重连使用）
   const handleDisconnect = () => {
     if (status.value === 'connected') {
       status.value = 'disconnected'
       errorMessage.value = '蓝牙连接已断开'
     }
-    cleanup()
+    cleanupCharacteristic()
+    // 不清理 device / lastConfig，自动重连还需要它们
   }
 
-  // 清理资源
-  const cleanup = () => {
+  // 清理特征监听
+  const cleanupCharacteristic = () => {
     if (characteristic) {
       try {
         characteristic.removeEventListener('characteristicvaluechanged', handleCharacteristicValueChanged)
@@ -122,6 +124,11 @@ export function useBluetooth() {
       }
       characteristic = null
     }
+  }
+
+  // 完全清理资源（用户主动断开 / 重新选择设备）
+  const cleanup = () => {
+    cleanupCharacteristic()
     if (device) {
       try {
         device.removeEventListener('gattserverdisconnected', handleDisconnect)
@@ -129,6 +136,34 @@ export function useBluetooth() {
         // 忽略
       }
       device = null
+    }
+    lastConfig = null
+  }
+
+  // 自动重连：复用已授权的 device，不重新弹出设备选择框
+  const reconnect = async (): Promise<boolean> => {
+    if (!isSupported() || !device || !lastConfig) return false
+    if (status.value === 'connected') return true
+
+    try {
+      if (!device.gatt) return false
+
+      const server = await device.gatt.connect()
+      const service = await server.getPrimaryService(lastConfig.serviceUUID)
+      const nextCharacteristic = await service.getCharacteristic(lastConfig.characteristicUUID)
+      await nextCharacteristic.startNotifications()
+
+      cleanupCharacteristic()
+      characteristic = nextCharacteristic
+      characteristic.addEventListener('characteristicvaluechanged', handleCharacteristicValueChanged)
+
+      status.value = 'connected'
+      errorMessage.value = ''
+      return true
+    } catch {
+      status.value = 'disconnected'
+      errorMessage.value = ''
+      return false
     }
   }
 
@@ -173,6 +208,7 @@ export function useBluetooth() {
     errorMessage,
     isSupported,
     connect,
+    reconnect,
     disconnect,
     onData,
     getDeviceInfo

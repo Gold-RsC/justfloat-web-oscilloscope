@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { ConnectionStatus, ConnectionType, ExportSettings } from '@/types'
 import { CONNECTION_TYPE_OPTIONS, BAUD_RATES } from '@/types'
 import ExportSettingsPopover from './ExportSettingsPopover.vue'
@@ -14,6 +14,7 @@ const props = defineProps<{
   baudRate: number
   isDark: boolean
   isRunning: boolean
+  isAutoReconnecting: boolean
   exportSettings: ExportSettings
   hasData: boolean
   hasConnectedBefore?: boolean
@@ -22,6 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   connect: []
   'connect:forceSelect': []
+  cancelAutoReconnect: []
   toggleRunning: []
   export: []
   import: []
@@ -120,6 +122,9 @@ const statusColor = {
   connected: 'bg-green-500',
   error: 'bg-red-500'
 }
+
+const currentStatusText = computed(() => props.isAutoReconnecting ? '自动重连中' : statusText[props.status])
+const currentStatusColor = computed(() => props.isAutoReconnecting ? 'bg-yellow-500' : statusColor[props.status])
 </script>
 
 <template>
@@ -284,37 +289,52 @@ const statusColor = {
       <div class="flex items-center gap-2">
         <span
           class="w-2 h-2 rounded-full"
-          :class="statusColor[status]"
+          :class="currentStatusColor"
         ></span>
-        <span :class="['text-sm', isDark ? 'text-gray-400' : 'text-gray-600']">{{ statusText[status] }}</span>
+        <span :class="['text-sm', isDark ? 'text-gray-400' : 'text-gray-600']">{{ currentStatusText }}</span>
       </div>
 
       <!-- 连接按钮组 -->
       <template v-if="isSupported">
-        <!-- 重新选择串口按钮（仅在串口模式下且非首次连接时显示） -->
+        <!-- 意外断连后的自动重连：按钮显示“自动重连”，点击取消 -->
         <button
-          v-if="connectionType === 'serial' && hasConnectedBefore && status !== 'connected'"
-          :class="['px-3 py-1.5 text-sm rounded', isDark ? 'bg-gray-700 hover:bg-gray-600 text-gray-300' : 'bg-white hover:bg-gray-200 text-gray-700']"
-          :disabled="status === 'connecting'"
-          @click="emit('connect:forceSelect')"
-          title="重新选择串口"
+          v-if="isAutoReconnecting"
+          class="px-4 py-1.5 text-sm rounded bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-1.5"
+          title="点击取消自动重连"
+          @click="emit('cancelAutoReconnect')"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
+          自动重连
         </button>
 
-        <!-- 连接/断开按钮 -->
-        <button
-          class="px-4 py-1.5 text-sm rounded"
-          :class="status === 'connected'
-            ? 'bg-red-600 hover:bg-red-700 text-white'
-            : 'bg-blue-600 hover:bg-blue-700 text-white'"
-          :disabled="status === 'connecting'"
-          @click="emit('connect')"
-        >
-          {{ status === 'connected' ? '断开' : status === 'connecting' ? '连接中...' : '连接' }}
-        </button>
+        <template v-else>
+          <!-- 重新选择串口按钮（仅在串口模式下且非首次连接时显示） -->
+          <button
+            v-if="connectionType === 'serial' && hasConnectedBefore && status !== 'connected'"
+            :class="['px-3 py-1.5 text-sm rounded', isDark ? 'bg-gray-700 hover:bg-gray-600 text-gray-300' : 'bg-white hover:bg-gray-200 text-gray-700']"
+            :disabled="status === 'connecting'"
+            @click="emit('connect:forceSelect')"
+            title="重新选择串口"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+
+          <!-- 连接/断开按钮 -->
+          <button
+            class="px-4 py-1.5 text-sm rounded"
+            :class="status === 'connected'
+              ? 'bg-red-600 hover:bg-red-700 text-white'
+              : 'bg-blue-600 hover:bg-blue-700 text-white'"
+            :disabled="status === 'connecting'"
+            @click="emit('connect')"
+          >
+            {{ status === 'connected' ? '断开' : status === 'connecting' ? '连接中...' : '连接' }}
+          </button>
+        </template>
       </template>
 
       <span v-else :class="['text-sm', isDark ? 'text-red-400' : 'text-red-600']">

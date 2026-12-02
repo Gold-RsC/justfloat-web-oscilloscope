@@ -13,7 +13,7 @@ import { useProtocolParser } from './composables/useProtocolParser'
 import { useDataBuffer } from './composables/useDataBuffer'
 import { useChannelConfig } from './composables/useChannelConfig'
 import { useStorage } from './composables/useStorage'
-import type { AppConfig, ExportData, ProtocolType, ConnectionType, ExportSettings, ChannelConfig } from './types'
+import type { AppConfig, ExportData, ProtocolType, ConnectionType, ConnectionStatus, ExportSettings, ChannelConfig } from './types'
 import { buildCsv, buildExportFileName, downloadJson, downloadText, readJsonFile } from '@/utils/helpers'
 
 // 初始化存储
@@ -106,13 +106,175 @@ const selectionStats = ref<import('./types').SelectionStats | null>(null)
 // 初始化协议
 parser.setProtocol(protocol.value)
 
+// ==================== 意外断连自动重连 ====================
+const isAutoReconnecting = ref(false)
+const AUTO_RECONNECT_INTERVAL_MS = 2000
+let autoReconnectTimer: ReturnType<typeof setTimeout> | null = null
+let autoReconnectGeneration = 0
+let autoReconnectInFlight = false
+let isManualDisconnect = false
+
+const clearAutoReconnectTimer = () => {
+  if (autoReconnectTimer) {
+    clearTimeout(autoReconnectTimer)
+    autoReconnectTimer = null
+  }
+}
+
+const finishAutoReconnect = () => {
+  isAutoReconnecting.value = false
+  clearAutoReconnectTimer()
+}
+
+const scheduleAutoReconnect = (delay: number) => {
+  if (!isAutoReconnecting.value) return
+  clearAutoReconnectTimer()
+  autoReconnectTimer = setTimeout(() => {
+    autoReconnectTimer = null
+    void attemptAutoReconnect()
+  }, delay)
+}
+
+const reconnectForType = async (type: ConnectionType): Promise<boolean> => {
+  // 每次重连前重置解析器，避免从半帧开始解析
+  parser.reset()
+  switch (type) {
+    case 'websocket': {
+      const check = websocket.checkProtocolCompatibility(wsUrl.value)
+      if (!check.compatible) return false
+      return await websocket.connect(wsUrl.value)
+    }
+    case 'bluetooth':
+      return await bluetooth.reconnect()
+    default:
+      return await serial.reconnect(baudRate.value)
+  }
+}
+
+const attemptAutoReconnect = async () => {
+  if (!isAutoReconnecting.value) return
+  if (autoReconnectInFlight) {
+    // 上一次尝试尚未结束（例如刚取消后又发生意外断连），稍后再试
+    scheduleAutoReconnect(200)
+    return
+  }
+
+  const type = connectionType.value
+  const connection = currentConnection.value
+  const generation = autoReconnectGeneration
+  autoReconnectInFlight = true
+
+  try {
+    await reconnectForType(type)
+  } catch {
+    // 单次重连失败由下一轮定时尝试继续
+  } finally {
+    autoReconnectInFlight = false
+  }
+
+  // 用户取消自动重连 / 切换了连接方式：清理本次可能已经建立的连接
+  if (generation !== autoReconnectGeneration || type !== connectionType.value) {
+    if (connection.status.value === 'connecting' || connection.status.value === 'connected') {
+      isManualDisconnect = true
+      try {
+        await connection.disconnect()
+      } finally {
+        isManualDisconnect = false
+      }
+    }
+    return
+  }
+
+  if (connection.status.value === 'connected') {
+    finishAutoReconnect()
+    return
+  }
+
+  scheduleAutoReconnect(AUTO_RECONNECT_INTERVAL_MS)
+}
+
+const startAutoReconnect = () => {
+  if (isAutoReconnecting.value) return
+  autoReconnectGeneration++
+  isAutoReconnecting.value = true
+  // 断连期间没有数据，重新开始采样率统计，保留当前速率用于显示
+  buffer.restartSampleRateMeasurement()
+  scheduleAutoReconnect(500)
+}
+
+const cancelAutoReconnect = async () => {
+  if (!isAutoReconnecting.value) return
+
+  autoReconnectGeneration++
+  isAutoReconnecting.value = false
+  clearAutoReconnectTimer()
+
+  // 取消后清理连接状态与错误信息，避免残留“连接错误”
+  const connection = currentConnection.value
+  isManualDisconnect = true
+  try {
+    await connection.disconnect()
+  } finally {
+    isManualDisconnect = false
+  }
+}
+
+const handleConnectionStatusChange = (
+  type: ConnectionType,
+  newStatus: ConnectionStatus,
+  oldStatus: ConnectionStatus
+) => {
+  // 只处理当前连接方式的状态变化
+  if (type !== connectionType.value) return
+
+  if (newStatus === 'connected') {
+    // 自动重连期间由 attemptAutoReconnect 结束状态，这里只处理非尝试期间的连接成功
+    if (isAutoReconnecting.value && !autoReconnectInFlight) {
+      finishAutoReconnect()
+    }
+    return
+  }
+
+  // 只有“从已连接变为断开/错误”才视为意外断连；用户主动断开由 isManualDisconnect 排除
+  if (oldStatus === 'connected' && !isManualDisconnect) {
+    startAutoReconnect()
+  }
+}
+
+watch(() => serial.status.value, (newStatus, oldStatus) => {
+  handleConnectionStatusChange('serial', newStatus, oldStatus)
+}, { flush: 'sync' })
+
+watch(() => websocket.status.value, (newStatus, oldStatus) => {
+  handleConnectionStatusChange('websocket', newStatus, oldStatus)
+}, { flush: 'sync' })
+
+watch(() => bluetooth.status.value, (newStatus, oldStatus) => {
+  handleConnectionStatusChange('bluetooth', newStatus, oldStatus)
+}, { flush: 'sync' })
+
+// 切换连接方式时取消自动重连
+watch(connectionType, () => {
+  if (isAutoReconnecting.value) {
+    autoReconnectGeneration++
+    isAutoReconnecting.value = false
+    clearAutoReconnectTimer()
+  }
+}, { flush: 'sync' })
+
 // 连接串口时的波特率
 const handleConnect = async (forceSelect: boolean = false) => {
   const conn = currentConnection.value
   if (conn.status.value === 'connected') {
-    await conn.disconnect()
-    // 只重置parser状态，不清空数据buffer
-    parser.reset()
+    // 用户主动断开：不要触发自动重连
+    isManualDisconnect = true
+    try {
+      await conn.disconnect()
+      // 只重置parser状态，不清空数据buffer
+      parser.reset()
+    } finally {
+      isManualDisconnect = false
+    }
   } else {
     // 连接前重置协议解析器，避免残留数据导致解析错误
     parser.reset()
@@ -391,6 +553,10 @@ provide('channelConfig', channelConfig)
 
 // 清理
 onUnmounted(() => {
+  isManualDisconnect = true
+  autoReconnectGeneration++
+  isAutoReconnecting.value = false
+  clearAutoReconnectTimer()
   serial.disconnect()
   websocket.disconnect()
   bluetooth.disconnect()
@@ -410,11 +576,13 @@ onUnmounted(() => {
       :baud-rate="baudRate"
       :is-dark="isDark"
       :is-running="isRunning"
+      :is-auto-reconnecting="isAutoReconnecting"
       :export-settings="exportSettings"
       :has-data="buffer.totalPoints.value > 0"
       :has-connected-before="!isFirstSerialConnection"
       @connect="handleConnect()"
       @connect:force-select="handleConnect(true)"
+      @cancel-auto-reconnect="cancelAutoReconnect"
       @toggle-running="handleToggleRunning"
       @export="handleExport"
       @import="handleImport"
@@ -485,6 +653,7 @@ onUnmounted(() => {
       :frame-count="parser.frameCount.value"
       :channel-count="parser.channelCount.value"
       :buffer-size="bufferSize"
+      :is-auto-reconnecting="isAutoReconnecting"
       :is-dark="isDark"
     />
 

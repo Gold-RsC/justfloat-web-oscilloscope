@@ -11,6 +11,7 @@ const props = defineProps<{
   frameCount: number
   channelCount: number
   bufferSize: number
+  isAutoReconnecting: boolean
   isDark: boolean
 }>()
 
@@ -49,9 +50,14 @@ const bufferColorClass = computed(() => {
     <div class="flex items-center gap-4">
       <!-- 连接状态 -->
       <div class="flex items-center gap-1.5">
-        <span class="w-1.5 h-1.5 rounded-full" :class="statusColor[status].replace('text-', 'bg-')"></span>
-        <span :class="statusColor[status]">{{ statusText[status] }}</span>
-        <span v-if="errorMessage" class="text-red-400 ml-1">- {{ errorMessage }}</span>
+        <span
+          class="w-1.5 h-1.5 rounded-full"
+          :class="isAutoReconnecting ? 'bg-yellow-500' : statusColor[status].replace('text-', 'bg-')"
+        ></span>
+        <span :class="isAutoReconnecting ? 'text-yellow-400' : statusColor[status]">
+          {{ isAutoReconnecting ? '自动重连中' : statusText[status] }}
+        </span>
+        <span v-if="errorMessage && !isAutoReconnecting" class="text-red-400 ml-1">- {{ errorMessage }}</span>
       </div>
 
       <!-- 通道数 -->
