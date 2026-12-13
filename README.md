@@ -5,6 +5,9 @@
 An 8-channel Web oscilloscope with real-time 100 kHz waveform refresh, designed specifically for parsing JustFloat and FireWater binary protocols. This open-source tool runs entirely in the browser—no installation required—and supports three flexible data sources: USB serial (via Web Serial API), BLE devices (via Web Bluetooth API), and remote streams over WebSocket.
 
 ![界面截图](./img/PixPin_2026-01-23_14-01-00.png)
+
+**在线演示：** https://gold-rsc.github.io/justfloat-web-oscilloscope/
+
 ## 功能特性
 
 - 通过串口或WebSocket连接设备并实时接收数据
@@ -144,15 +147,16 @@ An 8-channel Web oscilloscope with real-time 100 kHz waveform refresh, designed 
 - **自动重连**：连接意外断开（设备掉线、服务端断开等）后，连接按钮变为「自动重连」，程序会静默重试；点击该按钮可取消自动重连，之后可手动重新连接
 - **连接切换**：可在串口和WebSocket之间切换连接方式
 
-## 部署
+## 部署到 GitHub Pages
 
-推送到 `main` 分支后，GitHub Actions 会自动构建并部署到 GitHub Pages：
+项目使用 GitHub Actions 自动构建并部署，工作流位于 `.github/workflows/deploy.yml`，推送到 `main` 分支后会自动触发。
 
-**https://gold-rsc.github.io/justfloat-web-oscilloscope/**
+部署自己的副本：
 
-工作流文件：`.github/workflows/deploy.yml`。
-
-首次部署前，请在仓库 **Settings → Pages → Build and deployment → Source** 中选择 **GitHub Actions**。
+1. 将仓库推送到 GitHub。
+2. 在 **Settings → Pages → Build and deployment** 中将 **Source** 设为 **GitHub Actions**。
+3. 推送到 `main`，等待 Actions 完成构建。
+4. 页面地址为 `https://<你的 GitHub 用户名>.github.io/<仓库名>/`。
 
 ## 项目结构
 
