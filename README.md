@@ -6,7 +6,11 @@ An 8-channel Web oscilloscope with real-time 100 kHz waveform refresh, designed 
 
 ![界面截图](./img/PixPin_2026-01-23_14-01-00.png)
 
-**在线演示：** https://gold-rsc.github.io/justfloat-web-oscilloscope/
+## 在线使用
+
+无需安装，直接用浏览器打开：
+
+**https://gold-rsc.github.io/justfloat-web-oscilloscope/**
 
 ## 功能特性
 
@@ -96,7 +100,9 @@ An 8-channel Web oscilloscope with real-time 100 kHz waveform refresh, designed 
 - Tailwind CSS (样式框架)
 - Vite (构建工具)
 
-## 安装和运行
+## 本地运行（开发者）
+
+如果你只是想使用示波器，直接打开上方的在线地址即可；以下步骤仅用于本地开发。
 
 1. 确保已安装Node.js环境
 
@@ -147,16 +153,9 @@ An 8-channel Web oscilloscope with real-time 100 kHz waveform refresh, designed 
 - **自动重连**：连接意外断开（设备掉线、服务端断开等）后，连接按钮变为「自动重连」，程序会静默重试；点击该按钮可取消自动重连，之后可手动重新连接
 - **连接切换**：可在串口和WebSocket之间切换连接方式
 
-## 部署到 GitHub Pages
+## 自动部署
 
-项目使用 GitHub Actions 自动构建并部署，工作流位于 `.github/workflows/deploy.yml`，推送到 `main` 分支后会自动触发。
-
-部署自己的副本：
-
-1. 将仓库推送到 GitHub。
-2. 在 **Settings → Pages → Build and deployment** 中将 **Source** 设为 **GitHub Actions**。
-3. 推送到 `main`，等待 Actions 完成构建。
-4. 页面地址为 `https://<你的 GitHub 用户名>.github.io/<仓库名>/`。
+本项目通过 GitHub Actions 自动构建并发布到 GitHub Pages，工作流位于 `.github/workflows/deploy.yml`。
 
 ## 项目结构
 
