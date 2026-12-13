@@ -144,6 +144,16 @@ An 8-channel Web oscilloscope with real-time 100 kHz waveform refresh, designed 
 - **自动重连**：连接意外断开（设备掉线、服务端断开等）后，连接按钮变为「自动重连」，程序会静默重试；点击该按钮可取消自动重连，之后可手动重新连接
 - **连接切换**：可在串口和WebSocket之间切换连接方式
 
+## 部署
+
+推送到 `main` 分支后，GitHub Actions 会自动构建并部署到 GitHub Pages：
+
+**https://gold-rsc.github.io/justfloat-web-oscilloscope/**
+
+工作流文件：`.github/workflows/deploy.yml`。
+
+首次部署前，请在仓库 **Settings → Pages → Build and deployment → Source** 中选择 **GitHub Actions**。
+
 ## 项目结构
 
 ```
