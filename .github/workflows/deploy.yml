@@ -28,10 +28,9 @@ jobs:
           node-version: 22
           cache: npm
 
+      # 首次使用前需在仓库 Settings → Pages 中将 Source 设为 GitHub Actions
       - name: Setup Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Install dependencies
         run: npm ci
